@@ -14,9 +14,9 @@ public sealed class PolymarketOpenApiHttpClient : IPolymarketOpenApiHttpClient
 {
     private readonly IHttpClientCache _httpClientCache;
     private readonly IConfiguration _config;
-    private readonly string _cacheKey = $"{nameof(PolymarketOpenApiHttpClient)}:{Guid.NewGuid():N}";
+    private readonly string _cacheKey = CreateCacheKey();
 
-    private const string _routingBaseUrl = "https://gamma-api.polymarket.com";
+    private static readonly Uri _routingBaseAddress = new("https://gamma-api.polymarket.com");
 
     public PolymarketOpenApiHttpClient(IHttpClientCache httpClientCache, IConfiguration config)
     {
@@ -30,10 +30,17 @@ public sealed class PolymarketOpenApiHttpClient : IPolymarketOpenApiHttpClient
         {
             return new HttpClientOptions
             {
-                BaseAddress = new Uri(_routingBaseUrl),
+                BaseAddress = _routingBaseAddress,
                 DelegatingHandlerFactories = [() => new PolymarketRoutingHandler(config)]
             };
         }, cancellationToken);
+    }
+
+    private static string CreateCacheKey()
+    {
+        Span<byte> bytes = stackalloc byte[16];
+        Guid.NewGuid().TryWriteBytes(bytes);
+        return System.Buffers.Text.Base64Url.EncodeToString(bytes);
     }
 
     public void Dispose()
