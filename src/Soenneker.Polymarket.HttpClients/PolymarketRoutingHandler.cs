@@ -9,20 +9,40 @@ namespace Soenneker.Polymarket.HttpClients;
 
 internal sealed class PolymarketRoutingHandler : DelegatingHandler
 {
+    private static readonly Dictionary<string, Uri> _defaults = new(7, StringComparer.OrdinalIgnoreCase)
+    {
+        ["bridge"] = new("https://bridge.polymarket.com"),
+        ["data"] = new("https://data-api.polymarket.com"),
+        ["perps"] = new("https://api.perpetuals.polymarket.com"),
+        ["clob"] = new("https://clob.polymarket.com"),
+        ["combos-rfq"] = new("https://combos-rfq-api.polymarket.com"),
+        ["gamma"] = new("https://gamma-api.polymarket.com"),
+        ["relayer"] = new("https://relayer-v2.polymarket.com")
+    };
+
     private readonly Dictionary<string, Uri> _baseUrls;
 
     public PolymarketRoutingHandler(IConfiguration configuration)
     {
-        _baseUrls = new Dictionary<string, Uri>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["bridge"] = GetBaseUrl(configuration, "Bridge", "https://bridge.polymarket.com"),
-            ["data"] = GetBaseUrl(configuration, "Data", "https://data-api.polymarket.com"),
-            ["perps"] = GetBaseUrl(configuration, "Perps", "https://api.perpetuals.polymarket.com"),
-            ["clob"] = GetBaseUrl(configuration, "Clob", "https://clob.polymarket.com"),
-            ["combos-rfq"] = GetBaseUrl(configuration, "CombosRfq", "https://combos-rfq-api.polymarket.com"),
-            ["gamma"] = GetBaseUrl(configuration, "Gamma", "https://gamma-api.polymarket.com"),
-            ["relayer"] = GetBaseUrl(configuration, "Relayer", "https://relayer-v2.polymarket.com")
-        };
+        Dictionary<string, Uri>? overrides = null;
+        SetOverride(ref overrides, "bridge", configuration["Polymarket:BaseUrls:Bridge"]);
+        SetOverride(ref overrides, "data", configuration["Polymarket:BaseUrls:Data"]);
+        SetOverride(ref overrides, "perps", configuration["Polymarket:BaseUrls:Perps"]);
+        SetOverride(ref overrides, "clob", configuration["Polymarket:BaseUrls:Clob"]);
+        SetOverride(ref overrides, "combos-rfq", configuration["Polymarket:BaseUrls:CombosRfq"]);
+        SetOverride(ref overrides, "gamma", configuration["Polymarket:BaseUrls:Gamma"]);
+        SetOverride(ref overrides, "relayer", configuration["Polymarket:BaseUrls:Relayer"]);
+        _baseUrls = overrides ?? _defaults;
+    }
+
+    private static void SetOverride(ref Dictionary<string, Uri>? overrides, string prefix, string? value)
+    {
+        if (value is null)
+            return;
+
+        // Only handlers with custom endpoints need a private routing table.
+        overrides ??= new Dictionary<string, Uri>(_defaults, StringComparer.OrdinalIgnoreCase);
+        overrides[prefix] = new Uri(value, UriKind.Absolute);
     }
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -44,11 +64,6 @@ internal sealed class PolymarketRoutingHandler : DelegatingHandler
 
         request.RequestUri = routedUri.Uri;
         return base.SendAsync(request, cancellationToken);
-    }
-
-    private static Uri GetBaseUrl(IConfiguration configuration, string key, string fallback)
-    {
-        return new Uri(configuration[$"Polymarket:BaseUrls:{key}"] ?? fallback, UriKind.Absolute);
     }
 
     private static string CombinePaths(string basePath, string requestPath)
