@@ -6,6 +6,7 @@ using Microsoft.Extensions.Configuration;
 using Soenneker.Dtos.HttpClientOptions;
 using Soenneker.Polymarket.HttpClients.Abstract;
 using Soenneker.Utils.HttpClientCache.Abstract;
+using Soenneker.Utils.HttpClientCache;
 
 namespace Soenneker.Polymarket.HttpClients;
 
@@ -14,7 +15,7 @@ public sealed class PolymarketOpenApiHttpClient : IPolymarketOpenApiHttpClient
 {
     private readonly IHttpClientCache _httpClientCache;
     private readonly IConfiguration _config;
-    private readonly string _cacheKey = CreateCacheKey();
+    private readonly string _cacheKey = HttpClientCacheKey.Create();
 
     private static readonly Uri _routingBaseAddress = new("https://gamma-api.polymarket.com");
 
@@ -34,13 +35,6 @@ public sealed class PolymarketOpenApiHttpClient : IPolymarketOpenApiHttpClient
                 DelegatingHandlerFactories = [() => new PolymarketRoutingHandler(config)]
             };
         }, cancellationToken);
-    }
-
-    private static string CreateCacheKey()
-    {
-        Span<byte> bytes = stackalloc byte[16];
-        Guid.NewGuid().TryWriteBytes(bytes);
-        return System.Buffers.Text.Base64Url.EncodeToString(bytes);
     }
 
     public void Dispose()
